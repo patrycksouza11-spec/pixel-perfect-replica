@@ -10,33 +10,167 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BeneficiosRouteImport } from './routes/beneficios'
+import { Route as BreaksRouteImport } from './routes/breaks'
+import { Route as ClientesRouteImport } from './routes/clientes'
+import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
+import { Route as EnviosRouteImport } from './routes/envios'
+import { Route as FinanceiroRouteImport } from './routes/financeiro'
+import { Route as PagamentosRouteImport } from './routes/pagamentos'
+import { Route as RankingRouteImport } from './routes/ranking'
+import { Route as SpotsRouteImport } from './routes/spots'
+import { Route as BreaksIdRouteImport } from './routes/breaks_.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BeneficiosRoute = BeneficiosRouteImport.update({
+  id: '/beneficios',
+  path: '/beneficios',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BreaksRoute = BreaksRouteImport.update({
+  id: '/breaks',
+  path: '/breaks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientesRoute = ClientesRouteImport.update({
+  id: '/clientes',
+  path: '/clientes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
+  id: '/configuracoes',
+  path: '/configuracoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnviosRoute = EnviosRouteImport.update({
+  id: '/envios',
+  path: '/envios',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FinanceiroRoute = FinanceiroRouteImport.update({
+  id: '/financeiro',
+  path: '/financeiro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PagamentosRoute = PagamentosRouteImport.update({
+  id: '/pagamentos',
+  path: '/pagamentos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RankingRoute = RankingRouteImport.update({
+  id: '/ranking',
+  path: '/ranking',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpotsRoute = SpotsRouteImport.update({
+  id: '/spots',
+  path: '/spots',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BreaksIdRoute = BreaksIdRouteImport.update({
+  id: '/breaks_/$id',
+  path: '/breaks/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/beneficios': typeof BeneficiosRoute
+  '/breaks': typeof BreaksRoute
+  '/clientes': typeof ClientesRoute
+  '/configuracoes': typeof ConfiguracoesRoute
+  '/envios': typeof EnviosRoute
+  '/financeiro': typeof FinanceiroRoute
+  '/pagamentos': typeof PagamentosRoute
+  '/ranking': typeof RankingRoute
+  '/spots': typeof SpotsRoute
+  '/breaks/$id': typeof BreaksIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/beneficios': typeof BeneficiosRoute
+  '/breaks': typeof BreaksRoute
+  '/clientes': typeof ClientesRoute
+  '/configuracoes': typeof ConfiguracoesRoute
+  '/envios': typeof EnviosRoute
+  '/financeiro': typeof FinanceiroRoute
+  '/pagamentos': typeof PagamentosRoute
+  '/ranking': typeof RankingRoute
+  '/spots': typeof SpotsRoute
+  '/breaks/$id': typeof BreaksIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/beneficios': typeof BeneficiosRoute
+  '/breaks': typeof BreaksRoute
+  '/clientes': typeof ClientesRoute
+  '/configuracoes': typeof ConfiguracoesRoute
+  '/envios': typeof EnviosRoute
+  '/financeiro': typeof FinanceiroRoute
+  '/pagamentos': typeof PagamentosRoute
+  '/ranking': typeof RankingRoute
+  '/spots': typeof SpotsRoute
+  '/breaks_/$id': typeof BreaksIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/beneficios'
+    | '/breaks'
+    | '/clientes'
+    | '/configuracoes'
+    | '/envios'
+    | '/financeiro'
+    | '/pagamentos'
+    | '/ranking'
+    | '/spots'
+    | '/breaks/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/beneficios'
+    | '/breaks'
+    | '/clientes'
+    | '/configuracoes'
+    | '/envios'
+    | '/financeiro'
+    | '/pagamentos'
+    | '/ranking'
+    | '/spots'
+    | '/breaks/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/beneficios'
+    | '/breaks'
+    | '/clientes'
+    | '/configuracoes'
+    | '/envios'
+    | '/financeiro'
+    | '/pagamentos'
+    | '/ranking'
+    | '/spots'
+    | '/breaks_/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BeneficiosRoute: typeof BeneficiosRoute
+  BreaksRoute: typeof BreaksRoute
+  ClientesRoute: typeof ClientesRoute
+  ConfiguracoesRoute: typeof ConfiguracoesRoute
+  EnviosRoute: typeof EnviosRoute
+  FinanceiroRoute: typeof FinanceiroRoute
+  PagamentosRoute: typeof PagamentosRoute
+  RankingRoute: typeof RankingRoute
+  SpotsRoute: typeof SpotsRoute
+  BreaksIdRoute: typeof BreaksIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +182,91 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/beneficios': {
+      id: '/beneficios'
+      path: '/beneficios'
+      fullPath: '/beneficios'
+      preLoaderRoute: typeof BeneficiosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/breaks': {
+      id: '/breaks'
+      path: '/breaks'
+      fullPath: '/breaks'
+      preLoaderRoute: typeof BreaksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clientes': {
+      id: '/clientes'
+      path: '/clientes'
+      fullPath: '/clientes'
+      preLoaderRoute: typeof ClientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracoes': {
+      id: '/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/configuracoes'
+      preLoaderRoute: typeof ConfiguracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/envios': {
+      id: '/envios'
+      path: '/envios'
+      fullPath: '/envios'
+      preLoaderRoute: typeof EnviosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/financeiro': {
+      id: '/financeiro'
+      path: '/financeiro'
+      fullPath: '/financeiro'
+      preLoaderRoute: typeof FinanceiroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pagamentos': {
+      id: '/pagamentos'
+      path: '/pagamentos'
+      fullPath: '/pagamentos'
+      preLoaderRoute: typeof PagamentosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ranking': {
+      id: '/ranking'
+      path: '/ranking'
+      fullPath: '/ranking'
+      preLoaderRoute: typeof RankingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/spots': {
+      id: '/spots'
+      path: '/spots'
+      fullPath: '/spots'
+      preLoaderRoute: typeof SpotsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/breaks_/$id': {
+      id: '/breaks_/$id'
+      path: '/breaks/$id'
+      fullPath: '/breaks/$id'
+      preLoaderRoute: typeof BreaksIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BeneficiosRoute: BeneficiosRoute,
+  BreaksRoute: BreaksRoute,
+  ClientesRoute: ClientesRoute,
+  ConfiguracoesRoute: ConfiguracoesRoute,
+  EnviosRoute: EnviosRoute,
+  FinanceiroRoute: FinanceiroRoute,
+  PagamentosRoute: PagamentosRoute,
+  RankingRoute: RankingRoute,
+  SpotsRoute: SpotsRoute,
+  BreaksIdRoute: BreaksIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep demo records and pure financial calculations in the browser-safe data service; a shared React provider holds session-only edits so all management screens read the same state without a backend.
+- Use leaf TanStack routes for management modules and the root shell for shared navigation; feature modules supply reusable screens, forms and design-system controls.
+- Calculate commercial revenue only from reserved/sold spots, and keep estimated provisions separate from actual expenses to prevent double counting.
