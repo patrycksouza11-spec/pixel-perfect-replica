@@ -33,8 +33,10 @@ export function CommercialPage({
 }: {
   module: "clientes" | "ranking" | "beneficios" | "envios";
 }) {
-  const { spots, extraCustomers: extra, shipments, tracking, benefits, addCustomer, updateShipment, toggleBenefit } = useDemo();
+  const { spots, extraCustomers: extra, shipments, tracking, benefits, photoRequests, payments, addCustomer, updateShipment, toggleBenefit, togglePhotoRequest } = useDemo();
   const [search, setSearch] = useState("");
+  const [profile, setProfile] = useState<string | null>(null);
+  const profileSpots = spots.filter(s=>s.customer===profile && ["Reservado","Vendido"].includes(s.status));
   const [newCustomer, setNewCustomer] = useState(false);
   const [shipment, setShipment] = useState<string | null>(null);
   const people = Array.from(
@@ -43,7 +45,7 @@ export function CommercialPage({
   const rows = people
     .map((name) => ({
       name,
-      spots: spots.filter((s) => s.customer === name).length,
+      spots: spots.filter((s) => s.customer === name && ["Reservado","Vendido"].includes(s.status)).length,
       total: round(
         spots.filter((s) => s.customer === name).reduce((sum, s) => sum + commercialValue(s), 0),
       ),
@@ -110,7 +112,7 @@ export function CommercialPage({
               ? String(Object.values(shipments).filter((s) => s === "Entregue").length)
               : `${(spots.filter((s) => commercialValue(s) > 0).length / Math.max(1, people.length)).toFixed(1).replace(".", ",")} spots`
           }
-          detail={module === "envios" ? "Registros desta sessão" : "Por colecionador"}
+          detail={module === "envios" ? "Registros locais" : "Por colecionador"}
           icon={Truck}
         />
       </div>
@@ -191,7 +193,7 @@ export function CommercialPage({
                   <td>
                     <div className="flex items-center gap-3">
                       <span className="avatar">{r.name.slice(0, 2).toUpperCase()}</span>
-                      <strong className="font-medium">{r.name}</strong>
+                      <button className="font-medium text-left hover:underline" type="button" onClick={()=>setProfile(r.name)}>{r.name}</button>
                     </div>
                   </td>
                   <td>{r.spots}</td>
@@ -250,6 +252,26 @@ export function CommercialPage({
           {rows.length === 0 && <div className="empty">Nenhum colecionador encontrado.</div>}
         </div>
       </Panel>
+      <Dialog open={profile!==null} onOpenChange={open=>{if(!open)setProfile(null);}}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Cliente · {profile}</DialogTitle><DialogDescription>Histórico de reservas e pagamentos da demonstração</DialogDescription></DialogHeader>
+          <div className="grid gap-2">
+            <p>Reservado: {money(round(profileSpots.reduce((a,s)=>a+commercialValue(s),0)))}</p>
+            <p>Recebido: {money(round(profileSpots.reduce((a,s)=>a+s.received,0)))}</p>
+            <p>A receber: {money(round(profileSpots.reduce((a,s)=>a+outstanding(s),0)))}</p>
+            <div className="max-h-48 overflow-y-auto">{profileSpots.map(s=><div key={s.id} className="list-row text-sm"><span>#{s.breakId} · {s.team}</span><span>{money(outstanding(s))} em aberto</span></div>)}</div>
+            <h3 className="font-semibold">Transações registradas na V2</h3>
+            {payments.filter(p=>p.customer===profile).map(p=><p key={p.id} className="text-sm">{p.date} · {p.method} · {money(p.amount)}{p.reversed?" · Estornado":""}</p>)}
+            <Button variant="outline" disabled={!profile} onClick={()=>profile&&togglePhotoRequest(profile)}>{profile&&photoRequests[profile]?"Marcar fotos como concluídas":"Registrar solicitação de fotos"}</Button>
+            <p className="text-sm">Fotos: {profile&&photoRequests[profile]?"Pendente":"Sem pendência"}</p>
+            <Button variant="outline" disabled={!profileSpots.some(s=>outstanding(s)>0)} onClick={async()=>{
+              const pending=profileSpots.filter(s=>outstanding(s)>0);
+              const msg=[`Olá, ${profile}! Segue o resumo dos seus spots CARIOCARDS:`,...pending.map(s=>`#${s.breakId} · ${s.team}: ${money(outstanding(s))}`),`Total: ${money(round(pending.reduce((a,s)=>a+outstanding(s),0)))}`].join("\n");
+              try{await navigator.clipboard.writeText(msg);toast.success("Cobrança agrupada copiada");}catch{toast.error("Não foi possível copiar.");}
+            }}>Copiar cobrança agrupada</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={newCustomer} onOpenChange={setNewCustomer}>
         <DialogContent>
           <DialogHeader>
@@ -372,7 +394,7 @@ export function SettingsPage() {
         <section>
           <div className="settings-band">
             <h2>Parâmetros financeiros</h2>
-            <form className="grid gap-3" onSubmit={e=>{
+            <form key={JSON.stringify(settings)} className="grid gap-3" onSubmit={e=>{
               e.preventDefault();const f=new FormData(e.currentTarget);
               try {updateSettings({pixFee:Number(f.get("pixFee")),cardFee:Number(f.get("cardFee")),supplies:Number(f.get("supplies")),paymentFees:Number(f.get("paymentFees"))});toast.success("Parâmetros salvos");}
               catch(err){toast.error(err instanceof Error?err.message:"Parâmetros inválidos");}
