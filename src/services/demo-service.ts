@@ -218,11 +218,12 @@ export function createBreakSpots(b: Break): Spot[] {
 }
 export function allocatePayment(spots: Spot[], ids: number[], amount: number, method: string): Spot[] {
   const selected = spots.filter((s) => ids.includes(s.id)).sort((a,b) => a.id-b.id);
+  const customer = selected[0]?.customer;
   const cents = Math.round(amount * 100);
   const max = selected.reduce((sum,s) => sum + Math.round(outstanding(s)*100), 0);
   if (!Number.isFinite(amount) || cents <= 0 || cents > max ||
       selected.length === 0 || selected.length !== ids.length || ids.length !== new Set(ids).size ||
-      !selected[0].customer.trim() || selected.some(s => s.customer !== selected[0].customer || outstanding(s) <= 0)) {
+      !customer?.trim() || selected.some(s => s.customer !== customer || outstanding(s) <= 0)) {
     throw new Error("Selecione spots pendentes de um mesmo cliente e informe um valor válido.");
   }
   let remaining = cents;
@@ -240,10 +241,10 @@ export function recordPayment(spots: Spot[], ids: number[], amount: number, meth
   if (!Number.isFinite(fee) || fee < 0 || round(fee) > round(amount)) throw new Error("Taxa inválida.");
   const next = allocatePayment(spots, ids, amount, method);
   const allocations = next.flatMap((s, i) => {
-    const delta = round(s.received - spots[i].received);
+    const delta = round(s.received - spots[i]!.received);
     return delta > 0 ? [{spotId: s.id, amount: delta}] : [];
   });
-  const payment: Payment = { id, customer: next.find(s => s.id === allocations[0].spotId)!.customer, date, method, amount: round(amount), fee: round(fee), allocations };
+  const payment: Payment = { id, customer: next.find(s => s.id === allocations[0]!.spotId)!.customer, date, method, amount: round(amount), fee: round(fee), allocations };
   return { spots: next, payment };
 }
 export function reversePayment(spots: Spot[], payment: Payment): Spot[] {
@@ -258,8 +259,8 @@ export function reversePayment(spots: Spot[], payment: Payment): Spot[] {
 export function applyPrices(spots: Spot[], breakId: number, prices: Record<number, number>): Spot[] {
   const selected = spots.filter(s => s.breakId === breakId);
   if (!selected.length || selected.some(s => s.status !== "Disponível" || s.received > 0 ||
-      !Number.isFinite(prices[s.id]) || prices[s.id] < 0)) throw new Error("A edição em lote exige todos os spots disponíveis e preços válidos.");
-  return spots.map(s => s.breakId === breakId ? {...s, price: round(prices[s.id]), discount: 0} : s);
+      !Number.isFinite(prices[s.id]) || prices[s.id]! < 0)) throw new Error("A edição em lote exige todos os spots disponíveis e preços válidos.");
+  return spots.map(s => s.breakId === breakId ? {...s, price: round(prices[s.id]!), discount: 0} : s);
 }
 export const initialSpots: Spot[] = initialBreaks.flatMap((b) =>
   Array.from({ length: b.total }, (_, i) => ({
