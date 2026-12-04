@@ -10,6 +10,9 @@ import {
   financialSettings,
   createBreakSpots,
   allocatePayment,
+  recordPayment,
+  reversePayment,
+  applyPrices,
   type Spot,
 } from "./demo-service";
 const sample: Spot = {
@@ -118,5 +121,22 @@ describe("V2 operational rules", () => {
   it("rejects excessive payments and mixed customers", () => {
     expect(() => allocatePayment([sample],[1],61,"PIX")).toThrow();
     expect(() => allocatePayment([sample,{...sample,id:2,customer:"Outro"}],[1,2],50,"PIX")).toThrow();
+  });
+});
+
+describe("V2 ledger and pricing", () => {
+  it("records exact allocations and reverses a payment without changing unrelated spots", () => {
+    const second = {...sample,id:2,received:0};
+    const next = recordPayment([sample,second],[1,2],80,"Cartão",5.6,1,"04/12/2026");
+    expect(next.payment.allocations).toEqual([{spotId:1,amount:60},{spotId:2,amount:20}]);
+    expect(next.payment.fee).toBe(5.6);
+    expect(reversePayment(next.spots,next.payment).map(s=>s.received)).toEqual([40,0]);
+    expect(()=>reversePayment(next.spots,{...next.payment,reversed:true})).toThrow();
+  });
+  it("rejects invalid fee and protects reserved spots from bulk edits", () => {
+    expect(()=>recordPayment([sample],[1],40,"PIX",41,1,"04/12/2026")).toThrow();
+    expect(()=>applyPrices([sample],1,{1:200})).toThrow();
+    const available = {...sample,status:"Disponível" as const,received:0};
+    expect(applyPrices([available],1,{1:199.99})[0].price).toBe(199.99);
   });
 });

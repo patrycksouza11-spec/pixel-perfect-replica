@@ -214,7 +214,8 @@ export function BreaksPage() {
   );
 }
 export function BreakDetail({ id }: { id: string }) {
-  const { breaks, spots, expenses } = useDemo();
+  const { breaks, spots, expenses, setPrices } = useDemo();
+  const [priceText, setPriceText] = useState<string | null>(null);
   const b = breaks.find((x) => x.id === Number(id));
   if (!b)
     return (
@@ -275,6 +276,30 @@ export function BreakDetail({ id }: { id: string }) {
           icon={Receipt}
         />
       </div>
+      <Panel title="Dados do produto e precificação" subtitle="Valores em reais · edição em lote antes das reservas">
+        <div className="p-4 grid gap-3">
+          <p>Caixas: {b.boxCount ?? "—"} · Cards: {b.cardCount || "—"} · Autógrafos garantidos: {b.guaranteedAutos ?? "—"}</p>
+          {b.checklist && <p className="break-all">Checklist: {b.checklist}</p>}
+          {priceText === null ? <Button variant="outline" disabled={bs.some(s => s.status !== "Disponível" || s.received > 0)} onClick={() => setPriceText(bs.map(s => s.price.toFixed(2)).join("\n"))}>Editar todos os preços</Button> :
+            <form className="grid gap-2" onSubmit={e => {
+              e.preventDefault();
+              try {
+                const lines=priceText.split(/\r?\n/);
+                if (lines.length !== bs.length || lines.some(x=>!x.trim()||!/^\d+([.,]\d{1,2})?$/.test(x.trim()))) throw new Error("Informe um preço válido por linha.");
+                setPrices(b.id,Object.fromEntries(bs.map((s,i)=>[s.id,Number(lines[i].trim().replace(",","."))])));
+                setPriceText(null);toast.success("Preços atualizados");
+              } catch(err){toast.error(err instanceof Error?err.message:"Preços inválidos");}
+            }}>
+              <p className="text-sm">Um preço por linha, na ordem dos times abaixo:</p>
+              <div className="grid grid-cols-2 gap-2">
+                <pre className="text-xs whitespace-pre-wrap leading-6">{bs.map(s=>s.team).join("\n")}</pre>
+                <textarea className="control w-full leading-6" rows={bs.length} value={priceText} onChange={e=>setPriceText(e.target.value)} />
+              </div>
+              <p>Receita informada: {money(priceText.split(/\r?\n/).reduce((sum,x)=>sum+(Number(x.replace(",","."))||0),0))}</p>
+              <div className="flex gap-2"><Button type="submit">Salvar preços</Button><Button type="button" variant="outline" onClick={()=>setPriceText(null)}>Cancelar</Button></div>
+            </form>}
+        </div>
+      </Panel>
       <SpotTable fixedBreakId={b.id} />
     </>
   );
@@ -506,7 +531,7 @@ export function SpotsPage() {
   );
 }
 export function PaymentsPage() {
-  const { spots, breaks } = useDemo();
+  const { spots, breaks, payments, undoPayment } = useDemo();
   const [search, setSearch] = useState("");
   const [method, setMethod] = useState("all");
   const [kind, setKind] = useState<"payment" | null>(null);
@@ -630,12 +655,21 @@ export function PaymentsPage() {
           )}
         </div>
       </Panel>
+      <Panel title="Histórico de pagamentos" subtitle="Novos lançamentos da V2 · valores iniciais da demonstração não têm histórico">
+        <div className="data-table-wrap mt-4"><table className="data-table">
+          <thead><tr><th>DATA</th><th>CLIENTE</th><th>FORMA</th><th>SPOTS</th><th>VALOR</th><th>TAXA</th><th>STATUS</th><th>AÇÃO</th></tr></thead>
+          <tbody>{[...payments].reverse().map(p=><tr key={p.id}><td>{p.date}</td><td>{p.customer}</td><td>{p.method}</td><td>{p.allocations.length}</td><td>{money(p.amount)}</td><td>{money(p.fee)}</td><td>{p.reversed?"Estornado":"Confirmado"}</td><td>{!p.reversed && <Button size="sm" variant="outline" onClick={()=>{
+            if(!window.confirm("Registrar estorno interno? Isso não devolve dinheiro ao cliente. A taxa permanece como despesa."))return;
+            try{undoPayment(p.id);toast.success("Estorno interno registrado");}catch(e){toast.error(e instanceof Error?e.message:"Não foi possível estornar");}
+          }}>Estornar</Button>}</td></tr>)}</tbody>
+        </table>{payments.length===0&&<div className="empty">Nenhum novo pagamento registrado.</div>}</div>
+      </Panel>
       <ActionModal kind={kind} close={() => setKind(null)} />
     </>
   );
 }
 export function FinancePage() {
-  const { breaks, spots, expenses } = useDemo();
+  const { breaks, spots, expenses, settings } = useDemo();
   const [category, setCategory] = useState("all");
   const [scope, setScope] = useState("all");
   const [kind, setKind] = useState<"expense" | null>(null);
@@ -779,15 +813,15 @@ export function FinancePage() {
           <div className="mt-3">
             <div className="list-row">
               <span>Insumos operacionais</span>
-              <span>1,5%</span>
+              <span>{settings.supplies}%</span>
             </div>
             <div className="list-row">
               <span>Taxas de pagamento</span>
-              <span>2,5%</span>
+              <span>{settings.paymentFees}%</span>
             </div>
             <div className="list-row">
-              <strong>Provisão total · 4%</strong>
-              <strong className="text-primary">{money(provisions(totals.potential))}</strong>
+              <strong>Provisão total · {round(settings.supplies + settings.paymentFees)}%</strong>
+              <strong className="text-primary">{money(provisions(totals.potential, settings))}</strong>
             </div>
             <p className="px-5 pb-5 pt-3 text-[10px] text-muted-foreground">
               Estimativa sobre a receita potencial. Não compõe os custos reais nem é descontada
@@ -799,11 +833,11 @@ export function FinancePage() {
           <div className="mt-3">
             <div className="list-row">
               <span>Taxa PIX</span>
-              <span className="text-success">0%</span>
+              <span className="text-success">{settings.pixFee}%</span>
             </div>
             <div className="list-row">
               <span>Cartão em até 3 parcelas · máximo do vendedor</span>
-              <span>7%</span>
+              <span>{settings.cardFee}%</span>
             </div>
             <div className="list-row">
               <span>Despesas gerais realizadas</span>

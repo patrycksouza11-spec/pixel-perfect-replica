@@ -94,17 +94,18 @@ export function Dashboard() {
     ),
   }));
   const profits = revenueData.map((b) => ({ name: b.name, lucro: round(b.receita - b.despesas) }));
-  const expenseData = ["Compra de caixa", "Insumos", "Frete", "Embalagem", "Outros"]
+  const expenseData = ["Compra de caixa", "Insumos", "Frete", "Embalagem", "Taxas", "Outros"]
     .map((name, index) => ({
       name,
       value: selectedExpenses
         .filter((e) =>
-          index === 4
+          index === 5
             ? ![
                 "Compra de caixa",
                 "Insumos",
                 "Frete",
                 "Embalagem",
+                "Taxas",
                 "Aporte",
                 "Receita extra",
                 "Retirada",
@@ -118,6 +119,7 @@ export function Dashboard() {
           "var(--info)",
           "var(--success)",
           "var(--warning)",
+          "var(--danger)",
           "var(--muted-foreground)",
         ][index] ?? "var(--primary)",
     }))

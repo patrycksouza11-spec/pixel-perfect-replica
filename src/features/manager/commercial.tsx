@@ -27,21 +27,16 @@ import {
   commercialValue,
   outstanding,
   round,
-  financialSettings,
 } from "@/services/demo-service";
 export function CommercialPage({
   module,
 }: {
   module: "clientes" | "ranking" | "beneficios" | "envios";
 }) {
-  const { spots } = useDemo();
+  const { spots, extraCustomers: extra, shipments, tracking, benefits, addCustomer, updateShipment, toggleBenefit } = useDemo();
   const [search, setSearch] = useState("");
-  const [extra, setExtra] = useState<string[]>([]);
   const [newCustomer, setNewCustomer] = useState(false);
-  const [shipments, setShipments] = useState<Record<string, string>>({});
   const [shipment, setShipment] = useState<string | null>(null);
-  const [tracking, setTracking] = useState<Record<string, string>>({});
-  const [benefits, setBenefits] = useState<Record<string, boolean>>({});
   const people = Array.from(
     new Set([...customers, ...spots.map((s) => s.customer).filter(Boolean), ...extra]),
   );
@@ -238,7 +233,7 @@ export function CommercialPage({
                             size="sm"
                             variant={benefits[r.name] ? "secondary" : "outline"}
                             onClick={() => {
-                              setBenefits((prev) => ({ ...prev, [r.name]: !prev[r.name] }));
+                              toggleBenefit(r.name);
                               toast.success("Benefício atualizado na demonstração");
                             }}
                           >
@@ -271,7 +266,7 @@ export function CommercialPage({
                 toast.error("Este cliente já está cadastrado");
                 return;
               }
-              setExtra((p) => [...p, name]);
+              try { addCustomer(name); } catch(e) { toast.error(e instanceof Error ? e.message : "Cliente inválido"); return; }
               setNewCustomer(false);
               toast.success("Cliente de demonstração criado");
             }}
@@ -300,8 +295,7 @@ export function CommercialPage({
               e.preventDefault();
               if (!shipment) return;
               const d = new FormData(e.currentTarget);
-              setShipments((p) => ({ ...p, [shipment]: String(d.get("status")) }));
-              setTracking((p) => ({ ...p, [shipment]: String(d.get("tracking")) }));
+              updateShipment(shipment, String(d.get("status")), String(d.get("tracking")));
               setShipment(null);
               toast.success("Envio atualizado");
             }}
@@ -332,7 +326,7 @@ export function CommercialPage({
   );
 }
 export function SettingsPage() {
-  const { reset } = useDemo();
+  const { reset, settings, updateSettings, storageError } = useDemo();
   const [confirm, setConfirm] = useState(false);
   const [savedName, setSavedName] = useState("Patryck Souza");
   return (
@@ -367,9 +361,9 @@ export function SettingsPage() {
           <div className="settings-band">
             <h2>Ambiente de demonstração</h2>
             <p className="text-xs text-muted-foreground leading-6 mb-4">
-              As alterações são válidas durante esta sessão. Nenhum dado é enviado a serviços
-              externos. Recarregar a página restaura os registros iniciais.
+              Os dados fictícios são salvos neste navegador. Não há sincronização, autenticação ou backup remoto. Não insira dados reais de clientes.
             </p>
+            {storageError && <p role="alert">Não foi possível acessar o armazenamento local. As alterações podem ser perdidas.</p>}
             <Button variant="outline" onClick={() => setConfirm(true)}>
               <RotateCcw /> Restaurar dados iniciais
             </Button>
@@ -378,26 +372,16 @@ export function SettingsPage() {
         <section>
           <div className="settings-band">
             <h2>Parâmetros financeiros</h2>
-            <div className="list-row px-0">
-              <span>Taxa PIX</span>
-              <strong>{financialSettings.pixFee}%</strong>
-            </div>
-            <div className="list-row px-0">
-              <span>Cartão · até 3 parcelas · taxa máxima</span>
-              <strong>{financialSettings.cardFee}%</strong>
-            </div>
-            <div className="list-row px-0">
-              <span>Provisão de insumos</span>
-              <strong>1,5%</strong>
-            </div>
-            <div className="list-row px-0">
-              <span>Provisão de taxas de pagamento</span>
-              <strong>2,5%</strong>
-            </div>
-            <div className="list-row px-0">
-              <span>Provisão total estimada</span>
-              <strong className="text-primary">4%</strong>
-            </div>
+            <form className="grid gap-3" onSubmit={e=>{
+              e.preventDefault();const f=new FormData(e.currentTarget);
+              try {updateSettings({pixFee:Number(f.get("pixFee")),cardFee:Number(f.get("cardFee")),supplies:Number(f.get("supplies")),paymentFees:Number(f.get("paymentFees"))});toast.success("Parâmetros salvos");}
+              catch(err){toast.error(err instanceof Error?err.message:"Parâmetros inválidos");}
+            }}>
+              {([["pixFee","Taxa PIX (%)"],["cardFee","Taxa cartão de referência (%)"],["supplies","Provisão de insumos (%)"],["paymentFees","Provisão de taxas (%)"]] as const).map(([key,label])=><Field key={key} label={label}><input name={key} className="control" type="number" min="0" max="100" step="0.01" required defaultValue={settings[key]} /></Field>)}
+              <p>Provisão total estimada: {round(settings.supplies+settings.paymentFees)}%</p>
+              <p className="text-xs text-muted-foreground">Taxas efetivas são informadas ao registrar pagamentos; provisões não são despesas reais.</p>
+              <Button type="submit">Salvar parâmetros</Button>
+            </form>
           </div>
           <div className="settings-band">
             <h2>Preferências da operação</h2>
@@ -425,7 +409,7 @@ export function SettingsPage() {
             <DialogTitle>Restaurar a demonstração?</DialogTitle>
             <DialogDescription>
               Breaks, spots, pagamentos e despesas voltarão aos valores iniciais. As alterações
-              desta sessão serão descartadas.
+              armazenadas neste navegador serão descartadas.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-3">

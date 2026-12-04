@@ -229,8 +229,14 @@ export function ActionModal({
         setError("Informe de 1 a 99 spots e receita suficiente para todos os spots.");
         return;
       }
+      const cost = Number(data.get("cost") || 0);
+      if (!Number.isFinite(cost) || cost < 0) { setError("Custo inválido."); return; }
       addBreak({
-        name: String(data.get("name")),
+        name: String(data.get("name")).trim(),
+        boxCount: Number(data.get("boxes") || 1),
+        cardCount: Number(data.get("cards") || 0),
+        guaranteedAutos: Number(data.get("autos") || 0),
+        checklist: String(data.get("checklist") || "").trim(),
         league,
         status: "Lista aberta",
         total,
@@ -238,7 +244,7 @@ export function ActionModal({
         potential: amount,
         reserved: 0,
         received: 0,
-        costs: 0,
+        costs: round(cost),
         date,
       });
     } else if (kind === "expense") {
@@ -255,7 +261,7 @@ export function ActionModal({
       });
     } else if (kind === "payment") {
       try {
-        registerPayment(selectedSpots.map(s => s.id), amount, String(data.get("method")));
+        registerPayment(selectedSpots.map(s => s.id), amount, String(data.get("method")), Number(data.get("fee") || 0));
       } catch (err) {
         setError(err instanceof Error ? err.message : "Pagamento inválido.");
         return;
@@ -295,7 +301,7 @@ export function ActionModal({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            Dados de demonstração · alterações válidas nesta sessão.
+            Dados fictícios · salvos somente neste navegador.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-5" key={kind}>
@@ -305,6 +311,11 @@ export function ActionModal({
                 <Field label="Nome do produto" full>
                   <input name="name" className="control" required />
                 </Field>
+                <Field label="Caixas (quantidade)"><input name="boxes" className="control" type="number" min="1" step="1" defaultValue="1" required /></Field>
+                <Field label="Cards estimados"><input name="cards" className="control" type="number" min="0" step="1" defaultValue="0" /></Field>
+                <Field label="Autógrafos garantidos"><input name="autos" className="control" type="number" min="0" step="1" defaultValue="0" /></Field>
+                <Field label="Custo total já pago (R$)"><input name="cost" className="control" type="number" min="0" step="0.01" defaultValue="0" /></Field>
+                <Field label="Checklist (URL ou referência)" full><input name="checklist" className="control" /></Field>
                 <Field label="Liga">
                   <select name="league" className="control" value={league} onChange={e => setLeague(e.target.value as League)}>
                     <option>NBA</option>
@@ -353,6 +364,7 @@ export function ActionModal({
                     <option>Transferência</option>
                   </select>
                 </Field>
+                <Field label="Taxa efetivamente cobrada (R$)"><input name="fee" className="control" type="number" min="0" step="0.01" defaultValue="0" /></Field>
               </>
             ) : (
               <>
@@ -416,10 +428,12 @@ export function EditSpot({ spot, close }: { spot: Spot | null; close: () => void
       ...spot,
       price: Number(data.get("price")),
       discount: Number(data.get("discount")),
-      customer: String(data.get("customer")),
+      customer: String(data.get("customer")).trim(),
       status: String(data.get("status")) as Spot["status"],
     };
     if (
+      !Number.isFinite(next.price) || !Number.isFinite(next.discount) || next.price < 0 || next.discount < 0 ||
+      (spot.received > 0 && next.customer !== spot.customer) ||
       next.discount > next.price ||
       (commercialValue(next) > 0 && next.received > finalPrice(next)) ||
       (["Disponível", "Cancelado", "Uso próprio"].includes(next.status) && next.received > 0)

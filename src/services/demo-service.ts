@@ -12,6 +12,10 @@ export type Break = {
   received: number;
   costs: number;
   date: string;
+  boxCount?: number;
+  cardCount?: number;
+  guaranteedAutos?: number;
+  checklist?: string;
 };
 export type Spot = {
   id: number;
@@ -32,6 +36,17 @@ export type Expense = {
   amount: number;
   date: string;
 };
+export type Payment = {
+  id: number;
+  customer: string;
+  date: string;
+  method: string;
+  amount: number;
+  fee: number;
+  allocations: { spotId: number; amount: number }[];
+  reversed?: boolean;
+};
+export type FinancialSettings = { pixFee: number; cardFee: number; supplies: number; paymentFees: number };
 export const money = (value: number) =>
   value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export const round = (value: number) => Math.round(value * 100) / 100;
@@ -41,10 +56,10 @@ export const commercialValue = (spot: Spot) =>
 export const outstanding = (spot: Spot) =>
   Math.max(0, round(commercialValue(spot) - spot.received));
 export const paymentStatus = (spot: Spot) =>
-  spot.received >= finalPrice(spot) ? "Pago" : spot.received > 0 ? "Parcial" : "Não pago";
-export const financialSettings = { pixFee: 0, cardFee: 7, supplies: 1.5, paymentFees: 2.5 };
-export const provisions = (revenue: number) =>
-  round((revenue * (financialSettings.supplies + financialSettings.paymentFees)) / 100);
+  !["Reservado", "Vendido"].includes(spot.status) ? "Não pago" : spot.received >= finalPrice(spot) ? "Pago" : spot.received > 0 ? "Parcial" : "Não pago";
+export const financialSettings: FinancialSettings = { pixFee: 0, cardFee: 7, supplies: 1.5, paymentFees: 2.5 };
+export const provisions = (revenue: number, settings = financialSettings) =>
+  round((revenue * (settings.supplies + settings.paymentFees)) / 100);
 export const initialBreaks: Break[] = [
   {
     id: 1,
@@ -219,6 +234,31 @@ export function allocatePayment(spots: Spot[], ids: number[], amount: number, me
     }
   }
   return spots.map(s => updates.get(s.id) ?? s);
+}
+export function recordPayment(spots: Spot[], ids: number[], amount: number, method: string, fee: number, id: number, date: string) {
+  if (!Number.isFinite(fee) || fee < 0 || round(fee) > round(amount)) throw new Error("Taxa inválida.");
+  const next = allocatePayment(spots, ids, amount, method);
+  const allocations = next.flatMap((s, i) => {
+    const delta = round(s.received - spots[i].received);
+    return delta > 0 ? [{spotId: s.id, amount: delta}] : [];
+  });
+  const payment: Payment = { id, customer: next.find(s => s.id === allocations[0].spotId)!.customer, date, method, amount: round(amount), fee: round(fee), allocations };
+  return { spots: next, payment };
+}
+export function reversePayment(spots: Spot[], payment: Payment): Spot[] {
+  if (payment.reversed) throw new Error("Pagamento já estornado.");
+  const allocations = new Map(payment.allocations.map(a => [a.spotId,a.amount]));
+  for (const [id,amount] of allocations) {
+    const spot = spots.find(s => s.id === id);
+    if (!spot || spot.customer !== payment.customer || spot.received < amount) throw new Error("Confira as reservas antes do estorno.");
+  }
+  return spots.map(s => allocations.has(s.id) ? {...s, received: round(s.received - allocations.get(s.id)!)} : s);
+}
+export function applyPrices(spots: Spot[], breakId: number, prices: Record<number, number>): Spot[] {
+  const selected = spots.filter(s => s.breakId === breakId);
+  if (!selected.length || selected.some(s => s.status !== "Disponível" || s.received > 0 ||
+      !Number.isFinite(prices[s.id]) || prices[s.id] < 0)) throw new Error("A edição em lote exige todos os spots disponíveis e preços válidos.");
+  return spots.map(s => s.breakId === breakId ? {...s, price: round(prices[s.id]), discount: 0} : s);
 }
 export const initialSpots: Spot[] = initialBreaks.flatMap((b) =>
   Array.from({ length: b.total }, (_, i) => ({
