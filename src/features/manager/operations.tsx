@@ -44,6 +44,7 @@ import {
   categories,
   round,
   provisions,
+  csvCell,
   type Spot,
 } from "@/services/demo-service";
 export function BreaksPage() {
@@ -214,7 +215,7 @@ export function BreaksPage() {
   );
 }
 export function BreakDetail({ id }: { id: string }) {
-  const { breaks, spots, expenses, setPrices } = useDemo();
+  const { breaks, spots, expenses, setPrices, updateBreakStatus } = useDemo();
   const [priceText, setPriceText] = useState<string | null>(null);
   const b = breaks.find((x) => x.id === Number(id));
   if (!b)
@@ -245,6 +246,7 @@ export function BreakDetail({ id }: { id: string }) {
       <Heading title={`Break #${String(b.id).padStart(3, "0")}`} subtitle={b.name}>
         <LeagueBadge league={b.league} />
         <Badge>{b.status}</Badge>
+        <select aria-label="Status do break" className="control" value={b.status} onChange={e=>updateBreakStatus(b.id,e.target.value)}>{["Lista aberta","Lista fechada","Concluído"].map(s=><option key={s}>{s}</option>)}</select>
         <QuickActions compact />
       </Heading>
       <div className="kpi-grid mb-6">
@@ -290,7 +292,7 @@ export function BreakDetail({ id }: { id: string }) {
                 setPriceText(null);toast.success("Preços atualizados");
               } catch(err){toast.error(err instanceof Error?err.message:"Preços inválidos");}
             }}>
-              <p className="text-sm">Um preço por linha, na ordem dos times abaixo:</p>
+              <p className="text-sm">Um preço por linha, na ordem dos times abaixo. Ajuste os times de maior demanda individualmente.</p>
               <div className="grid grid-cols-2 gap-2">
                 <pre className="text-xs whitespace-pre-wrap leading-6">{bs.map(s=>s.team).join("\n")}</pre>
                 <textarea className="control w-full leading-6" rows={bs.length} value={priceText} onChange={e=>setPriceText(e.target.value)} />
@@ -686,8 +688,8 @@ export function FinancePage() {
         .map((e) =>
           [
             e.date,
-            e.description,
-            e.category,
+            csvCell(e.description),
+            csvCell(e.category),
             e.breakId ?? "Geral",
             e.amount.toFixed(2).replace(".", ","),
           ].join(";"),
