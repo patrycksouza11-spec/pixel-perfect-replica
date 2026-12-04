@@ -8,10 +8,11 @@ type DemoData = {
   breaks: Break[]; spots: Spot[]; expenses: Expense[]; payments: Payment[];
   extraCustomers: string[]; shipments: Record<string,string>; tracking: Record<string,string>;
   benefits: Record<string,boolean>; settings: FinancialSettings;
+  photoRequests: Record<string,boolean>;
 };
 const initial = (): DemoData => ({
   breaks: initialBreaks, spots: initialSpots, expenses: initialExpenses, payments: [],
-  extraCustomers: [], shipments: {}, tracking: {}, benefits: {}, settings: {...financialSettings},
+  extraCustomers: [], shipments: {}, tracking: {}, benefits: {}, photoRequests: {}, settings: {...financialSettings},
 });
 const storageKey = "cariocards-demo-v2";
 type Store = DemoData & {
@@ -24,6 +25,8 @@ type Store = DemoData & {
   addCustomer: (name: string) => void;
   updateShipment: (name: string, status: string, tracking: string) => void;
   toggleBenefit: (name: string) => void;
+  togglePhotoRequest: (name: string) => void;
+  updateBreakStatus: (id: number, status: string) => void;
   updateSettings: (settings: FinancialSettings) => void;
   storageError: boolean;
   reset: () => void;
@@ -46,10 +49,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     setReady(true);
   },[]);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || storageError) return;
     try { window.localStorage.setItem(storageKey,JSON.stringify(data)); }
     catch { setStorageError(true); }
-  },[data,ready]);
+  },[data,ready,storageError]);
   const value: Store = {
     ...data, storageError,
     updateSpot: (spot) => setData(prev => ({...prev,spots:prev.spots.map(s=>s.id===spot.id?spot:s)})),
@@ -97,11 +100,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     },
     updateShipment: (name,status,tracking) => setData(prev=>({...prev,shipments:{...prev.shipments,[name]:status},tracking:{...prev.tracking,[name]:tracking}})),
     toggleBenefit: (name) => setData(prev=>({...prev,benefits:{...prev.benefits,[name]:!prev.benefits[name]}})),
+    togglePhotoRequest: (name) => setData(prev=>({...prev,photoRequests:{...prev.photoRequests,[name]:!prev.photoRequests[name]}})),
+    updateBreakStatus: (id,status) => setData(prev=>({...prev,breaks:prev.breaks.map(b=>b.id===id?{...b,status}:b)})),
     updateSettings: (settings) => {
       if(Object.values(settings).some(v=>!Number.isFinite(v)||v<0||v>100)||settings.supplies+settings.paymentFees>100) throw new Error("Percentuais inválidos.");
       setData(prev=>({...prev,settings}));
     },
-    reset: () => setData(initial()),
+    reset: () => {setData(initial());setStorageError(false);},
   };
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
