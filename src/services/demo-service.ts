@@ -47,6 +47,7 @@ export type Payment = {
   reversed?: boolean;
 };
 export type FinancialSettings = { pixFee: number; cardFee: number; supplies: number; paymentFees: number };
+export const csvCell = (value: string) => '"' + (/^[\s]*[=+\-@]/.test(value) ? "'"+value : value).replace(/"/g,'""') + '"';
 export const money = (value: number) =>
   value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export const round = (value: number) => Math.round(value * 100) / 100;
@@ -220,7 +221,7 @@ export function allocatePayment(spots: Spot[], ids: number[], amount: number, me
   const cents = Math.round(amount * 100);
   const max = selected.reduce((sum,s) => sum + Math.round(outstanding(s)*100), 0);
   if (!Number.isFinite(amount) || cents <= 0 || cents > max ||
-      selected.length === 0 || selected.length !== new Set(ids).size ||
+      selected.length === 0 || selected.length !== ids.length || ids.length !== new Set(ids).size ||
       !selected[0].customer.trim() || selected.some(s => s.customer !== selected[0].customer || outstanding(s) <= 0)) {
     throw new Error("Selecione spots pendentes de um mesmo cliente e informe um valor válido.");
   }
