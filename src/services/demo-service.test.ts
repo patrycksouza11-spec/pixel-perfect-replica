@@ -105,7 +105,7 @@ describe("Financial rules", () => {
 
 describe("V2 operational rules", () => {
   it("creates all NBA and NFL teams and preserves the exact target in cents", () => {
-    for (const b of [initialBreaks[0], initialBreaks[1]]) {
+    for (const b of [initialBreaks[0]!, initialBreaks[1]!]) {
       const spots = createBreakSpots({...b, potential: 3900.01});
       expect(spots).toHaveLength(b.league === "NBA" ? 30 : 32);
       expect(new Set(spots.map(s => s.team)).size).toBe(spots.length);
@@ -138,7 +138,7 @@ describe("V2 ledger and pricing", () => {
     expect(()=>recordPayment([sample],[1],40,"PIX",41,1,"04/12/2026")).toThrow();
     expect(()=>applyPrices([sample],1,{1:200})).toThrow();
     const available = {...sample,status:"Disponível" as const,received:0};
-    expect(applyPrices([available],1,{1:199.99})[0].price).toBe(199.99);
+    expect(applyPrices([available],1,{1:199.99})[0]!.price).toBe(199.99);
   });
 });
 
@@ -149,7 +149,7 @@ describe("V2 validation edge cases", () => {
   });
   it("retains cents in exact split and accepts editable provisions", () => {
     expect(provisions(1000,{pixFee:0,cardFee:7,supplies:1.5,paymentFees:4})).toBe(55);
-    const spots = createBreakSpots({...initialBreaks[0],potential:100.01});
+    const spots = createBreakSpots({...initialBreaks[0]!,potential:100.01});
     expect(Math.round(spots.reduce((sum,s)=>sum+s.price,0)*100)).toBe(10001);
   });
   it("escapes spreadsheet formula-like input and separators", () => {
