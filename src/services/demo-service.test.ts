@@ -8,6 +8,12 @@ import {
   outstanding,
   provisions,
   financialSettings,
+  createBreakSpots,
+  allocatePayment,
+  recordPayment,
+  reversePayment,
+  applyPrices,
+  csvCell,
   type Spot,
 } from "./demo-service";
 const sample: Spot = {
@@ -94,5 +100,60 @@ describe("Financial rules", () => {
       [3, 30, 30, 1982.19],
       [4, 30, 26, 2434.31],
     ]);
+  });
+});
+
+describe("V2 operational rules", () => {
+  it("creates all NBA and NFL teams and preserves the exact target in cents", () => {
+    for (const b of [initialBreaks[0]!, initialBreaks[1]!]) {
+      const spots = createBreakSpots({...b, potential: 3900.01});
+      expect(spots).toHaveLength(b.league === "NBA" ? 30 : 32);
+      expect(new Set(spots.map(s => s.team)).size).toBe(spots.length);
+      expect(Math.round(spots.reduce((sum,s) => sum + s.price,0)*100)).toBe(390001);
+      expect(spots.every(s => s.status === "Disponível")).toBe(true);
+    }
+  });
+  it("allocates a partial payment across spots without exceeding their balances", () => {
+    const second = {...sample,id:2,received:0};
+    const next = allocatePayment([sample,second],[1,2],80,"PIX");
+    expect(next.map(s => s.received)).toEqual([100,20]);
+    expect(next.map(outstanding)).toEqual([0,80]);
+  });
+  it("rejects excessive payments and mixed customers", () => {
+    expect(() => allocatePayment([sample],[1],61,"PIX")).toThrow();
+    expect(() => allocatePayment([sample,{...sample,id:2,customer:"Outro"}],[1,2],50,"PIX")).toThrow();
+  });
+});
+
+describe("V2 ledger and pricing", () => {
+  it("records exact allocations and reverses a payment without changing unrelated spots", () => {
+    const second = {...sample,id:2,received:0};
+    const next = recordPayment([sample,second],[1,2],80,"Cartão",5.6,1,"04/12/2026");
+    expect(next.payment.allocations).toEqual([{spotId:1,amount:60},{spotId:2,amount:20}]);
+    expect(next.payment.fee).toBe(5.6);
+    expect(reversePayment(next.spots,next.payment).map(s=>s.received)).toEqual([40,0]);
+    expect(()=>reversePayment(next.spots,{...next.payment,reversed:true})).toThrow();
+  });
+  it("rejects invalid fee and protects reserved spots from bulk edits", () => {
+    expect(()=>recordPayment([sample],[1],40,"PIX",41,1,"04/12/2026")).toThrow();
+    expect(()=>applyPrices([sample],1,{1:200})).toThrow();
+    const available = {...sample,status:"Disponível" as const,received:0};
+    expect(applyPrices([available],1,{1:199.99})[0]!.price).toBe(199.99);
+  });
+});
+
+describe("V2 validation edge cases", () => {
+  it("rejects duplicate and unknown spot IDs", () => {
+    expect(() => allocatePayment([sample],[1,1],10,"PIX")).toThrow();
+    expect(() => allocatePayment([sample],[1,999],10,"PIX")).toThrow();
+  });
+  it("retains cents in exact split and accepts editable provisions", () => {
+    expect(provisions(1000,{pixFee:0,cardFee:7,supplies:1.5,paymentFees:4})).toBe(55);
+    const spots = createBreakSpots({...initialBreaks[0]!,potential:100.01});
+    expect(Math.round(spots.reduce((sum,s)=>sum+s.price,0)*100)).toBe(10001);
+  });
+  it("escapes spreadsheet formula-like input and separators", () => {
+    expect(csvCell("=1+1")).toBe("\"'=1+1\"");
+    expect(csvCell("a;b")).toBe("\"a;b\"");
   });
 });

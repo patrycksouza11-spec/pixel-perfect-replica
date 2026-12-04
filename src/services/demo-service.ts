@@ -12,6 +12,10 @@ export type Break = {
   received: number;
   costs: number;
   date: string;
+  boxCount?: number;
+  cardCount?: number;
+  guaranteedAutos?: number;
+  checklist?: string;
 };
 export type Spot = {
   id: number;
@@ -32,6 +36,18 @@ export type Expense = {
   amount: number;
   date: string;
 };
+export type Payment = {
+  id: number;
+  customer: string;
+  date: string;
+  method: string;
+  amount: number;
+  fee: number;
+  allocations: { spotId: number; amount: number }[];
+  reversed?: boolean;
+};
+export type FinancialSettings = { pixFee: number; cardFee: number; supplies: number; paymentFees: number };
+export const csvCell = (value: string) => '"' + (/^[\s]*[=+\-@]/.test(value) ? "'"+value : value).replace(/"/g,'""') + '"';
 export const money = (value: number) =>
   value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export const round = (value: number) => Math.round(value * 100) / 100;
@@ -41,10 +57,10 @@ export const commercialValue = (spot: Spot) =>
 export const outstanding = (spot: Spot) =>
   Math.max(0, round(commercialValue(spot) - spot.received));
 export const paymentStatus = (spot: Spot) =>
-  spot.received >= finalPrice(spot) ? "Pago" : spot.received > 0 ? "Parcial" : "Não pago";
-export const financialSettings = { pixFee: 0, cardFee: 7, supplies: 1.5, paymentFees: 2.5 };
-export const provisions = (revenue: number) =>
-  round((revenue * (financialSettings.supplies + financialSettings.paymentFees)) / 100);
+  !["Reservado", "Vendido"].includes(spot.status) ? "Não pago" : spot.received >= finalPrice(spot) ? "Pago" : spot.received > 0 ? "Parcial" : "Não pago";
+export const financialSettings: FinancialSettings = { pixFee: 0, cardFee: 7, supplies: 1.5, paymentFees: 2.5 };
+export const provisions = (revenue: number, settings = financialSettings) =>
+  round((revenue * (settings.supplies + settings.paymentFees)) / 100);
 export const initialBreaks: Break[] = [
   {
     id: 1,
@@ -175,8 +191,77 @@ const nfl = [
   "Tennessee Titans",
   "Washington Commanders",
 ];
-const split = (total: number, count: number, index: number) =>
-  (Math.floor((total * 100) / count) + (index < Math.round(total * 100) % count ? 1 : 0)) / 100;
+export const teamsForLeague = (league: League): readonly string[] =>
+  league === "NBA" ? nba : league === "NFL" ? nfl : [];
+const split = (total: number, count: number, index: number) => {
+  const cents = Math.round(total * 100);
+  return (Math.floor(cents / count) + (index < cents % count ? 1 : 0)) / 100;
+};
+export function createBreakSpots(b: Break): Spot[] {
+  const teams = teamsForLeague(b.league);
+  if (!Number.isInteger(b.total) || b.total < 1 || b.total > 99 ||
+      (teams.length > 0 && b.total !== teams.length) ||
+      !Number.isFinite(b.potential) || b.potential < b.total / 100) {
+    throw new Error("Quantidade de spots ou receita inválida.");
+  }
+  return Array.from({ length: b.total }, (_, i) => ({
+    id: b.id * 100 + i,
+    breakId: b.id,
+    team: teams[i] ?? `Time ${i + 1}`,
+    price: split(b.potential, b.total, i),
+    discount: 0,
+    customer: "",
+    status: "Disponível",
+    received: 0,
+    method: "PIX",
+  }));
+}
+export function allocatePayment(spots: Spot[], ids: number[], amount: number, method: string): Spot[] {
+  const selected = spots.filter((s) => ids.includes(s.id)).sort((a,b) => a.id-b.id);
+  const customer = selected[0]?.customer;
+  const cents = Math.round(amount * 100);
+  const max = selected.reduce((sum,s) => sum + Math.round(outstanding(s)*100), 0);
+  if (!Number.isFinite(amount) || cents <= 0 || cents > max ||
+      selected.length === 0 || selected.length !== ids.length || ids.length !== new Set(ids).size ||
+      !customer?.trim() || selected.some(s => s.customer !== customer || outstanding(s) <= 0)) {
+    throw new Error("Selecione spots pendentes de um mesmo cliente e informe um valor válido.");
+  }
+  let remaining = cents;
+  const updates = new Map<number, Spot>();
+  for (const spot of selected) {
+    const allocated = Math.min(remaining, Math.round(outstanding(spot)*100));
+    if (allocated > 0) {
+      updates.set(spot.id, {...spot, received: round(spot.received + allocated/100), method});
+      remaining -= allocated;
+    }
+  }
+  return spots.map(s => updates.get(s.id) ?? s);
+}
+export function recordPayment(spots: Spot[], ids: number[], amount: number, method: string, fee: number, id: number, date: string) {
+  if (!Number.isFinite(fee) || fee < 0 || round(fee) > round(amount)) throw new Error("Taxa inválida.");
+  const next = allocatePayment(spots, ids, amount, method);
+  const allocations = next.flatMap((s, i) => {
+    const delta = round(s.received - spots[i]!.received);
+    return delta > 0 ? [{spotId: s.id, amount: delta}] : [];
+  });
+  const payment: Payment = { id, customer: next.find(s => s.id === allocations[0]!.spotId)!.customer, date, method, amount: round(amount), fee: round(fee), allocations };
+  return { spots: next, payment };
+}
+export function reversePayment(spots: Spot[], payment: Payment): Spot[] {
+  if (payment.reversed) throw new Error("Pagamento já estornado.");
+  const allocations = new Map(payment.allocations.map(a => [a.spotId,a.amount]));
+  for (const [id,amount] of allocations) {
+    const spot = spots.find(s => s.id === id);
+    if (!spot || spot.customer !== payment.customer || spot.received < amount) throw new Error("Confira as reservas antes do estorno.");
+  }
+  return spots.map(s => allocations.has(s.id) ? {...s, received: round(s.received - allocations.get(s.id)!)} : s);
+}
+export function applyPrices(spots: Spot[], breakId: number, prices: Record<number, number>): Spot[] {
+  const selected = spots.filter(s => s.breakId === breakId);
+  if (!selected.length || selected.some(s => s.status !== "Disponível" || s.received > 0 ||
+      !Number.isFinite(prices[s.id]) || prices[s.id]! < 0)) throw new Error("A edição em lote exige todos os spots disponíveis e preços válidos.");
+  return spots.map(s => s.breakId === breakId ? {...s, price: round(prices[s.id]!), discount: 0} : s);
+}
 export const initialSpots: Spot[] = initialBreaks.flatMap((b) =>
   Array.from({ length: b.total }, (_, i) => ({
     id: b.id * 100 + i,
