@@ -13,6 +13,7 @@ import {
   recordPayment,
   reversePayment,
   applyPrices,
+  csvCell,
   type Spot,
 } from "./demo-service";
 const sample: Spot = {
@@ -138,5 +139,21 @@ describe("V2 ledger and pricing", () => {
     expect(()=>applyPrices([sample],1,{1:200})).toThrow();
     const available = {...sample,status:"Disponível" as const,received:0};
     expect(applyPrices([available],1,{1:199.99})[0].price).toBe(199.99);
+  });
+});
+
+describe("V2 validation edge cases", () => {
+  it("rejects duplicate and unknown spot IDs", () => {
+    expect(() => allocatePayment([sample],[1,1],10,"PIX")).toThrow();
+    expect(() => allocatePayment([sample],[1,999],10,"PIX")).toThrow();
+  });
+  it("retains cents in exact split and accepts editable provisions", () => {
+    expect(provisions(1000,{pixFee:0,cardFee:7,supplies:1.5,paymentFees:4})).toBe(55);
+    const spots = createBreakSpots({...initialBreaks[0],potential:100.01});
+    expect(Math.round(spots.reduce((sum,s)=>sum+s.price,0)*100)).toBe(10001);
+  });
+  it("escapes spreadsheet formula-like input and separators", () => {
+    expect(csvCell("=1+1")).toBe("\"'=1+1\"");
+    expect(csvCell("a;b")).toBe("\"a;b\"");
   });
 });
