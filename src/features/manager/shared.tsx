@@ -208,7 +208,7 @@ export function ActionModal({
   kind: "break" | "payment" | "expense" | null;
   close: () => void;
 }) {
-  const { breaks, spots, addBreak, addExpense, registerPayment } = useDemo();
+  const { breaks, spots, settings, addBreak, addExpense, registerPayment } = useDemo();
   const [error, setError] = useState("");
   const [league, setLeague] = useState<League>("NBA");
   const [customer, setCustomer] = useState("");
@@ -364,7 +364,7 @@ export function ActionModal({
                     <option>Transferência</option>
                   </select>
                 </Field>
-                <Field label="Taxa efetivamente cobrada (R$)"><input name="fee" className="control" type="number" min="0" step="0.01" defaultValue="0" /></Field>
+                <Field label="Taxa efetivamente cobrada (R$)"><input name="fee" className="control" type="number" min="0" step="0.01" defaultValue="0" /><small>Referência PIX: {settings.pixFee}% · cartão: {settings.cardFee}%. Informe a taxa real, sem duplicar provisões.</small></Field>
               </>
             ) : (
               <>
@@ -418,7 +418,7 @@ export function ActionModal({
   );
 }
 export function EditSpot({ spot, close }: { spot: Spot | null; close: () => void }) {
-  const { updateSpot } = useDemo();
+  const { updateSpot, extraCustomers, spots } = useDemo();
   const [error, setError] = useState("");
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -493,7 +493,8 @@ export function EditSpot({ spot, close }: { spot: Spot | null; close: () => void
                 />
               </Field>
               <Field label="Cliente" full>
-                <input name="customer" className="control" defaultValue={spot.customer} />
+                <input name="customer" className="control" list="spot-customers" defaultValue={spot.customer} />
+                <datalist id="spot-customers">{[...new Set([...extraCustomers,...spots.map(s=>s.customer).filter(Boolean)])].map(n=><option key={n} value={n}/>)}</datalist>
               </Field>
               <Field label="Status da reserva" full>
                 <select name="status" className="control" defaultValue={spot.status}>
