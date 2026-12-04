@@ -15,6 +15,8 @@ import {
   commercialValue,
   outstanding,
   finalPrice,
+  teamsForLeague,
+  round,
   type Spot,
   type League,
 } from "@/services/demo-service";
@@ -206,22 +208,30 @@ export function ActionModal({
   kind: "break" | "payment" | "expense" | null;
   close: () => void;
 }) {
-  const { breaks, spots, addBreak, addExpense, updateSpot } = useDemo();
+  const { breaks, spots, addBreak, addExpense, registerPayment } = useDemo();
   const [error, setError] = useState("");
+  const [league, setLeague] = useState<League>("NBA");
+  const [customer, setCustomer] = useState("");
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const pendingCustomers = [...new Set(spots.filter(s => outstanding(s) > 0 && s.customer.trim()).map(s => s.customer))].sort();
+  const activeCustomer = pendingCustomers.includes(customer) ? customer : (pendingCustomers[0] ?? "");
+  const pendingSpots = spots.filter(s => s.customer === activeCustomer && outstanding(s) > 0);
+  const selectedSpots = pendingSpots.filter(s => selectedIds.includes(s.id));
+  const selectedTotal = round(selectedSpots.reduce((sum,s) => sum + outstanding(s),0));
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const amount = Number(data.get("amount"));
     const date = new Date().toLocaleDateString("pt-BR");
     if (kind === "break") {
-      const total = Number(data.get("total"));
-      if (total < 1 || total > 99 || amount <= 0) {
-        setError("Informe de 1 a 99 spots e uma receita positiva.");
+      const total = teamsForLeague(league).length || Number(data.get("total"));
+      if (!Number.isInteger(total) || total < 1 || total > 99 || !Number.isFinite(amount) || amount < total / 100) {
+        setError("Informe de 1 a 99 spots e receita suficiente para todos os spots.");
         return;
       }
       addBreak({
         name: String(data.get("name")),
-        league: String(data.get("league")) as League,
+        league,
         status: "Lista aberta",
         total,
         occupied: 0,
@@ -244,16 +254,12 @@ export function ActionModal({
         date,
       });
     } else if (kind === "payment") {
-      const spot = spots.find((s) => s.id === Number(data.get("spot")));
-      if (!spot || amount <= 0 || amount > outstanding(spot)) {
-        setError("O pagamento deve ser positivo e não superar o saldo do spot.");
+      try {
+        registerPayment(selectedSpots.map(s => s.id), amount, String(data.get("method")));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Pagamento inválido.");
         return;
       }
-      updateSpot({
-        ...spot,
-        received: Math.round((spot.received + amount) * 100) / 100,
-        method: String(data.get("method")),
-      });
     }
     toast.success(
       kind === "break"
@@ -263,6 +269,8 @@ export function ActionModal({
           : "Despesa registrada",
     );
     setError("");
+    setSelectedIds([]);
+    setCustomer("");
     close();
   }
   const title =
@@ -277,6 +285,8 @@ export function ActionModal({
       onOpenChange={(open) => {
         if (!open) {
           setError("");
+          setSelectedIds([]);
+          setCustomer("");
           close();
         }
       }}
@@ -296,7 +306,7 @@ export function ActionModal({
                   <input name="name" className="control" required />
                 </Field>
                 <Field label="Liga">
-                  <select name="league" className="control">
+                  <select name="league" className="control" value={league} onChange={e => setLeague(e.target.value as League)}>
                     <option>NBA</option>
                     <option>NFL</option>
                     <option>Futebol</option>
@@ -309,24 +319,31 @@ export function ActionModal({
                     type="number"
                     min="1"
                     max="99"
-                    defaultValue="30"
+                    key={league}
+                    defaultValue={teamsForLeague(league).length || 30}
+                    readOnly={teamsForLeague(league).length > 0}
                     required
                   />
                 </Field>
               </>
             ) : kind === "payment" ? (
               <>
-                <Field label="Spot / cliente" full>
-                  <select name="spot" className="control" required>
-                    {spots
-                      .filter((s) => outstanding(s) > 0)
-                      .map((s) => (
-                        <option key={s.id} value={s.id}>
-                          #{String(s.breakId).padStart(3, "0")} · {s.team} · {s.customer} (
-                          {money(outstanding(s))})
-                        </option>
-                      ))}
+                <Field label="Cliente" full>
+                  <select className="control" value={activeCustomer} onChange={e => {setCustomer(e.target.value);setSelectedIds([]);}} required>
+                    {pendingCustomers.map(name => <option key={name}>{name}</option>)}
                   </select>
+                </Field>
+                <Field label="Spots pendentes" full>
+                  <div className="grid gap-2">
+                    <Button type="button" size="sm" variant="outline" onClick={() => setSelectedIds(pendingSpots.map(s => s.id))}>Selecionar todos</Button>
+                    <div className="grid gap-2 max-h-48 overflow-y-auto">
+                      {pendingSpots.map(s => <label key={s.id} className="flex gap-2 items-center text-sm">
+                        <input type="checkbox" checked={selectedIds.includes(s.id)} onChange={e => setSelectedIds(prev => e.target.checked ? [...prev,s.id] : prev.filter(id => id !== s.id))}/>
+                        #{String(s.breakId).padStart(3,"0")} · {s.team} · {money(outstanding(s))}
+                      </label>)}
+                    </div>
+                    <p className="text-sm">Total selecionado: {money(selectedTotal)}. Pagamentos parciais são distribuídos por ordem de break e spot.</p>
+                  </div>
                 </Field>
                 <Field label="Forma de pagamento">
                   <select name="method" className="control">

@@ -8,6 +8,8 @@ import {
   outstanding,
   provisions,
   financialSettings,
+  createBreakSpots,
+  allocatePayment,
   type Spot,
 } from "./demo-service";
 const sample: Spot = {
@@ -94,5 +96,27 @@ describe("Financial rules", () => {
       [3, 30, 30, 1982.19],
       [4, 30, 26, 2434.31],
     ]);
+  });
+});
+
+describe("V2 operational rules", () => {
+  it("creates all NBA and NFL teams and preserves the exact target in cents", () => {
+    for (const b of [initialBreaks[0], initialBreaks[1]]) {
+      const spots = createBreakSpots({...b, potential: 3900.01});
+      expect(spots).toHaveLength(b.league === "NBA" ? 30 : 32);
+      expect(new Set(spots.map(s => s.team)).size).toBe(spots.length);
+      expect(Math.round(spots.reduce((sum,s) => sum + s.price,0)*100)).toBe(390001);
+      expect(spots.every(s => s.status === "Disponível")).toBe(true);
+    }
+  });
+  it("allocates a partial payment across spots without exceeding their balances", () => {
+    const second = {...sample,id:2,received:0};
+    const next = allocatePayment([sample,second],[1,2],80,"PIX");
+    expect(next.map(s => s.received)).toEqual([100,20]);
+    expect(next.map(outstanding)).toEqual([0,80]);
+  });
+  it("rejects excessive payments and mixed customers", () => {
+    expect(() => allocatePayment([sample],[1],61,"PIX")).toThrow();
+    expect(() => allocatePayment([sample,{...sample,id:2,customer:"Outro"}],[1,2],50,"PIX")).toThrow();
   });
 });

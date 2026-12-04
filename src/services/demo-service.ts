@@ -175,8 +175,51 @@ const nfl = [
   "Tennessee Titans",
   "Washington Commanders",
 ];
-const split = (total: number, count: number, index: number) =>
-  (Math.floor((total * 100) / count) + (index < Math.round(total * 100) % count ? 1 : 0)) / 100;
+export const teamsForLeague = (league: League): readonly string[] =>
+  league === "NBA" ? nba : league === "NFL" ? nfl : [];
+const split = (total: number, count: number, index: number) => {
+  const cents = Math.round(total * 100);
+  return (Math.floor(cents / count) + (index < cents % count ? 1 : 0)) / 100;
+};
+export function createBreakSpots(b: Break): Spot[] {
+  const teams = teamsForLeague(b.league);
+  if (!Number.isInteger(b.total) || b.total < 1 || b.total > 99 ||
+      (teams.length > 0 && b.total !== teams.length) ||
+      !Number.isFinite(b.potential) || b.potential < b.total / 100) {
+    throw new Error("Quantidade de spots ou receita inválida.");
+  }
+  return Array.from({ length: b.total }, (_, i) => ({
+    id: b.id * 100 + i,
+    breakId: b.id,
+    team: teams[i] ?? `Time ${i + 1}`,
+    price: split(b.potential, b.total, i),
+    discount: 0,
+    customer: "",
+    status: "Disponível",
+    received: 0,
+    method: "PIX",
+  }));
+}
+export function allocatePayment(spots: Spot[], ids: number[], amount: number, method: string): Spot[] {
+  const selected = spots.filter((s) => ids.includes(s.id)).sort((a,b) => a.id-b.id);
+  const cents = Math.round(amount * 100);
+  const max = selected.reduce((sum,s) => sum + Math.round(outstanding(s)*100), 0);
+  if (!Number.isFinite(amount) || cents <= 0 || cents > max ||
+      selected.length === 0 || selected.length !== new Set(ids).size ||
+      !selected[0].customer.trim() || selected.some(s => s.customer !== selected[0].customer || outstanding(s) <= 0)) {
+    throw new Error("Selecione spots pendentes de um mesmo cliente e informe um valor válido.");
+  }
+  let remaining = cents;
+  const updates = new Map<number, Spot>();
+  for (const spot of selected) {
+    const allocated = Math.min(remaining, Math.round(outstanding(spot)*100));
+    if (allocated > 0) {
+      updates.set(spot.id, {...spot, received: round(spot.received + allocated/100), method});
+      remaining -= allocated;
+    }
+  }
+  return spots.map(s => updates.get(s.id) ?? s);
+}
 export const initialSpots: Spot[] = initialBreaks.flatMap((b) =>
   Array.from({ length: b.total }, (_, i) => ({
     id: b.id * 100 + i,

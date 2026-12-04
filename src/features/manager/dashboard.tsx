@@ -122,7 +122,7 @@ export function Dashboard() {
         ][index] ?? "var(--primary)",
     }))
     .filter((e) => e.value > 0);
-  const pendingCustomers = customers
+  const pendingCustomers = [...new Set([...customers, ...selectedSpots.map(s => s.customer).filter(Boolean)])]
     .map((c) => ({
       name: c,
       value: round(
