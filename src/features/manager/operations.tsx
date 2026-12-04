@@ -288,7 +288,7 @@ export function BreakDetail({ id }: { id: string }) {
               try {
                 const lines=priceText.split(/\r?\n/);
                 if (lines.length !== bs.length || lines.some(x=>!x.trim()||!/^\d+([.,]\d{1,2})?$/.test(x.trim()))) throw new Error("Informe um preço válido por linha.");
-                setPrices(b.id,Object.fromEntries(bs.map((s,i)=>[s.id,Number(lines[i].trim().replace(",","."))])));
+                setPrices(b.id,Object.fromEntries(bs.map((s,i)=>[s.id,Number(lines[i]!.trim().replace(",","."))])));
                 setPriceText(null);toast.success("Preços atualizados");
               } catch(err){toast.error(err instanceof Error?err.message:"Preços inválidos");}
             }}>
